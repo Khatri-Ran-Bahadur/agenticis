@@ -89,7 +89,7 @@ Create your local database, then run the database migrations and seeders:
 php artisan migrate
 php artisan db:seed
 ```
-*Note: Seeding creates two tenants (`tenant-A` and `tenant-B`) and two users (`randai@itcor.com` and `rankc@hardware.com`) with password `'password'`.*
+*Note: Seeding creates two tenants (`tenant-A` with name "IT" and `tenant-B` with name "Management") and two users (`ranbdrkc201@gmail.com` and `rnkhatri@gmail.com`) with password `'password'`.*
 
 ### 4. Running Queue Workers
 Start your Redis queue worker process:
@@ -107,7 +107,30 @@ php artisan test
 
 ## 📊 API Documentation
 
-- API routes require authentication
+### 0. Authentication (Obtain Token)
+- **Endpoint**: `POST /api/login`
+- **Request Body**:
+  ```json
+  {
+    "email": "ranbdrkc201@gmail.com",
+    "password": "password"
+  }
+  ```
+- **Response (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "token": "1|postman_token...",
+    "user": {
+      "id": 1,
+      "name": "Ran Bahadur Khatri",
+      "email": "ranbdrkc201@gmail.com",
+      "tenant_id": "tenant-A"
+    }
+  }
+  ```
+
+- All other API routes require authentication
 - `Authorization: Bearer <token>` header with requests
 
 ### 1. Publish Notification

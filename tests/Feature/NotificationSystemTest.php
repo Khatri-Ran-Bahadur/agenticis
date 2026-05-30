@@ -35,12 +35,12 @@ class NotificationSystemTest extends TestCase
 
         $this->tenantA = Tenant::create([
             'id' => 'tenant-A',
-            'name' => 'Acme Corp',
+            'name' => 'Abcd Industries',
         ]);
 
         $this->tenantB = Tenant::create([
             'id' => 'tenant-B',
-            'name' => 'Beta Industries',
+            'name' => 'IT Industries',
         ]);
 
         TenantContext::clear();
@@ -48,7 +48,7 @@ class NotificationSystemTest extends TestCase
         $this->userA = User::create([
             'tenant_id' => $this->tenantA->id,
             'name' => 'User A',
-            'email' => 'userA@acme.com',
+            'email' => 'userA@abcd.com',
             'password' => bcrypt('password'),
         ]);
 
@@ -322,5 +322,91 @@ class NotificationSystemTest extends TestCase
 
         TenantContext::setTenantId('tenant-A');
         $this->assertCount(0, Notification::all());
+    }
+
+    /**
+     * Test successful login and token generation.
+     */
+    public function test_can_authenticate_and_obtain_token(): void
+    {
+        $response = $this->postJson('/api/login', [
+            'email' => 'userA@abcd.com',
+            'password' => 'password',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure(['success', 'token', 'user']);
+        $response->assertJsonPath('user.email', 'userA@abcd.com');
+    }
+
+    /**
+     * Test login with invalid credentials.
+     */
+    public function test_login_fails_with_invalid_credentials(): void
+    {
+        $response = $this->postJson('/api/login', [
+            'email' => 'userA@abcd.com',
+            'password' => 'wrongpassword',
+        ]);
+
+        $response->assertStatus(401);
+        $response->assertJsonStructure(['error']);
+    }
+
+    /**
+     * Test webhook is dispatched on status change and sends correct HTTP payload.
+     */
+    public function test_webhook_dispatched_on_status_change(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+
+        // 1. Configure webhook URL for Tenant A
+        $this->tenantA->update(['webhook_url' => 'https://webhook.abcd.com/callback']);
+
+        TenantContext::setTenantId('tenant-A');
+        $notification = Notification::create([
+            'user_id' => $this->userA->id,
+            'type' => 'email',
+            'message' => 'Test webhook message',
+            'status' => 'pending',
+        ]);
+
+        // 2. Change status through repository, which should fire status changed event
+        $repository = app(\App\Domain\Notification\Contracts\NotificationRepositoryInterface::class);
+        $repository->updateStatus($notification->id, 'processing', 1);
+
+        // Assert HTTP call was sent with correct payload
+        \Illuminate\Support\Facades\Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($notification) {
+            return $request->url() === 'https://webhook.abcd.com/callback' &&
+                $request['event'] === 'notification.status_changed' &&
+                $request['data']['id'] === $notification->id &&
+                $request['data']['status'] === 'processing' &&
+                $request['data']['attempts'] === 1;
+        });
+    }
+
+    /**
+     * Test webhook is not triggered if no webhook URL is configured for the tenant.
+     */
+    public function test_webhook_not_triggered_if_no_url_configured(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+
+        // Ensure Tenant A has no webhook URL
+        $this->tenantA->update(['webhook_url' => null]);
+
+        TenantContext::setTenantId('tenant-A');
+        $notification = Notification::create([
+            'user_id' => $this->userA->id,
+            'type' => 'email',
+            'message' => 'Test webhook message',
+            'status' => 'pending',
+        ]);
+
+        $repository = app(\App\Domain\Notification\Contracts\NotificationRepositoryInterface::class);
+        $repository->updateStatus($notification->id, 'sent', 1);
+
+        // Assert no HTTP requests were sent
+        \Illuminate\Support\Facades\Http::assertNothingSent();
     }
 }

@@ -17,26 +17,26 @@ class TenantSeeder extends Seeder
         // 1. Create Tenant A and its users
         $tenantA = Tenant::create([
             'id' => 'tenant-A',
-            'name' => 'IT Cor',
+            'name' => 'IT',
         ]);
 
         User::create([
             'tenant_id' => $tenantA->id,
-            'name' => 'Randai IT Cor',
-            'email' => 'randai@itcor.com',
+            'name' => 'Ran Bahadur Khatri',
+            'email' => 'ranbdrkc201@gmail.com',
             'password' => Hash::make('password'),
         ]);
 
         // 2. Create Tenant B and its users
         $tenantB = Tenant::create([
             'id' => 'tenant-B',
-            'name' => 'Hardware',
+            'name' => 'Management',
         ]);
 
         User::create([
             'tenant_id' => $tenantB->id,
-            'name' => 'Ran Hardware',
-            'email' => 'rankc@hardware.com',
+            'name' => 'RN Khatri',
+            'email' => 'rnkhatri@gmail.com',
             'password' => Hash::make('password'),
         ]);
     }

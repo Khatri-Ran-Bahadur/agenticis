@@ -31,13 +31,25 @@ class NotificationRepository implements NotificationRepositoryInterface
      */
     public function updateStatus(int $id, string $status, int $attempts = 0): bool
     {
-        $data = ['status' => $status];
-        
-        if ($attempts > 0) {
-            $data['attempts'] = $attempts;
+        $notification = Notification::find($id);
+
+        if (!$notification) {
+            return false;
         }
 
-        return Notification::where('id', $id)->update($data) > 0;
+        $notification->status = $status;
+        
+        if ($attempts > 0) {
+            $notification->attempts = $attempts;
+        }
+
+        $saved = $notification->save();
+
+        if ($saved) {
+            event(new \App\Domain\Notification\Events\NotificationStatusChanged($notification, $status));
+        }
+
+        return $saved;
     }
 
     /**

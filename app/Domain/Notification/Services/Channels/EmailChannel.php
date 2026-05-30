@@ -13,6 +13,10 @@ class EmailChannel implements NotificationChannelInterface
      */
     public function send(Notification $notification): bool
     {
+        if (str_contains(strtoupper($notification->message), 'FAIL')) {
+            throw new \Exception("Simulated SMTP/Email service connection timeout.");
+        }
+
         Log::info("Email notification sent successfully", [
             'notification_id' => $notification->id,
             'tenant_id' => $notification->tenant_id,

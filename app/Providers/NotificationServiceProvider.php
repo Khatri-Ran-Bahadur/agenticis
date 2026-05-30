@@ -4,7 +4,9 @@ namespace App\Providers;
 
 use App\Domain\Notification\Contracts\NotificationRepositoryInterface;
 use App\Domain\Notification\Events\NotificationCreated;
+use App\Domain\Notification\Events\NotificationStatusChanged;
 use App\Domain\Notification\Listeners\SendNotificationToQueue;
+use App\Domain\Notification\Listeners\DispatchWebhookListener;
 use App\Domain\Notification\Repositories\NotificationRepository;
 use App\Domain\Notification\Services\NotificationChannelFactory;
 use App\Models\Notification;
@@ -37,13 +39,18 @@ class NotificationServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // 1. Programmatically register Events and Listeners
+        // register Events and Listeners
         Event::listen(
             NotificationCreated::class,
             SendNotificationToQueue::class
         );
 
-        // 2. Automate multi-tenant ID assignments using the TenantObserver
+        Event::listen(
+            NotificationStatusChanged::class,
+            DispatchWebhookListener::class
+        );
+
+        //  Automate multi-tenant ID assignments using the TenantObserver
         Notification::observe(TenantObserver::class);
     }
 }

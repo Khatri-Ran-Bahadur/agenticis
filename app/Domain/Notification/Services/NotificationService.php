@@ -30,7 +30,7 @@ class NotificationService
         $tenantId = TenantContext::getTenantId();
         $userId = $dto->userId;
 
-        // 1. Check Tenant-specific User Rate Limiting (Max 10 per user per hour per tenant)
+        // check rate limiter
         $rateLimitKey = "tenant:{$tenantId}:user:{$userId}:notifications";
         
         if (RateLimiter::tooManyAttempts($rateLimitKey, 10)) {
@@ -41,17 +41,16 @@ class NotificationService
             throw new RateLimitExceededException("Rate limit exceeded. Maximum of 10 notifications per user per hour.");
         }
 
-        // Increment rate limit attempts (1 hour = 3600 seconds)
+        // Increment rate limit 
         RateLimiter::hit($rateLimitKey, 3600);
 
-        // 2. Persist notification to DB using the Repository
-        // Note: The global TenantObserver automatically assigns tenant_id upon creation
+        // create notification
         $notification = $this->repository->create($dto);
 
-        // 3. Clear tenant caches
+        // clear cache
         $this->clearTenantCache($tenantId);
 
-        // 4. Dispatch the NotificationCreated event to trigger queue pipeline
+        // send notification 
         event(new NotificationCreated($notification));
 
         return $notification;
@@ -93,14 +92,14 @@ class NotificationService
         $failedCount = 0;
 
         foreach ($ids as $id) {
-            // Find notification to verify ownership/existence inside current tenant
+            // Find notification to verify ownership
             $notification = $this->repository->find($id);
 
             if ($notification) {
                 // Reset status to pending
                 $this->repository->updateStatus($notification->id, 'pending', 0);
                 
-                // Re-queue job
+                // dispatch job
                 ProcessNotificationJob::dispatch($tenantId, $notification->id);
                 $resentCount++;
             } else {

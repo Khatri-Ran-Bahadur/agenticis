@@ -31,6 +31,7 @@ class Tenant extends Model
     protected $fillable = [
         'id',
         'name',
+        'webhook_url',
     ];
 
     /**
